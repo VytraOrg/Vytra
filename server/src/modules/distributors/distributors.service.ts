@@ -363,16 +363,44 @@ export class DistributorsService {
       .populate('owner', 'name phone email businessName')
       .exec();
 
-    return distributors.map((d) => ({
-      id: d._id.toString(),
-      name: d.name,
-      category: d.category || 'Wholesale Goods',
-      ownerName: d.ownerName || (d.owner as any)?.name || 'Distributor',
-      phone: d.ownerPhone || (d.owner as any)?.phone || '',
-      address: d.address || '',
-      rating: d.rating || 4.8,
-      status: d.agencyStatus || (d.status === 'Open' ? 'open' : 'closed'),
-      isOpen: d.isOpen ?? (d.status === 'Open'),
-    }));
+    const shopIds = distributors.map((d) => d._id);
+    const productCountsRaw = shopIds.length
+      ? await this.productModel.aggregate([
+          { $match: { shop: { $in: shopIds }, isAvailable: true } },
+          { $group: { _id: '$shop', count: { $sum: 1 } } },
+        ])
+      : [];
+    const countMap = new Map<string, number>(
+      productCountsRaw.map((row: any) => [row._id.toString(), row.count as number]),
+    );
+
+    return distributors.map((d) => {
+      const isOpen = d.isOpen ?? d.status === 'Open';
+      const isAcceptingOrders = d.isAcceptingOrders ?? true;
+      const isUpdatingRates = d.isUpdatingRates ?? false;
+
+      let computedStatus = 'open';
+      if (!isOpen) {
+        computedStatus = 'closed';
+      } else if (isUpdatingRates) {
+        computedStatus = 'updating';
+      } else if (!isAcceptingOrders) {
+        computedStatus = 'paused';
+      }
+
+      return {
+        id: d._id.toString(),
+        name: d.name,
+        category: d.category || 'Wholesale Goods',
+        ownerName: d.ownerName || (d.owner as any)?.name || 'Distributor',
+        phone: d.ownerPhone || (d.owner as any)?.phone || '',
+        address: d.address || '',
+        rating: d.rating ?? 0,
+        totalReviews: d.totalReviews ?? 0,
+        productCount: countMap.get(d._id.toString()) ?? 0,
+        status: computedStatus,
+        isOpen,
+      };
+    });
   }
 }
