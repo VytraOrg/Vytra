@@ -224,8 +224,6 @@ class _AccountPageState extends State<AccountPage> {
                   _buildStatCard('${controller.totalOrders}', 'Orders', Icons.shopping_bag_outlined),
                   _buildStatDivider(),
                   _buildStatCard('₹${controller.totalSpent.toStringAsFixed(0)}', 'Spent', Icons.currency_rupee_rounded),
-                  _buildStatDivider(),
-                  _buildStatCard('4.8', 'Rating', Icons.star_rounded),
                 ],
               ).animate().fadeIn(delay: 350.ms),
           ],
@@ -255,29 +253,64 @@ class _AccountPageState extends State<AccountPage> {
     final isComplete = phone.isNotEmpty;
 
     return GestureDetector(
-      onTap: () => _showPhoneEditSheet(context),
+      onTap: isComplete ? null : () => _showPhoneEditSheet(context),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          color: isComplete ? AppColors.freshGreen.withOpacity(0.08) : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(AppRadius.xl),
           boxShadow: AppShadows.soft,
         ),
         child: Row(
           children: [
-            Icon(isComplete ? Icons.check_circle_outline_rounded : Icons.person_outline_rounded, color: isComplete ? AppColors.freshGreen : AppColors.primary),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isComplete ? Icons.phone_rounded : Icons.person_outline_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(isComplete ? 'Profile Complete!' : 'Complete your profile', style: TextStyle(fontWeight: FontWeight.bold, color: isComplete ? AppColors.freshGreen : AppColors.textPrimary)),
-                  Text(isComplete ? phone : 'Add phone to get faster delivery', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    isComplete ? 'Mobile Number' : 'Complete your profile',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    isComplete ? phone : 'Add phone to get faster delivery',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
-            if (!isComplete)
-              const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.textMuted, size: 14),
+            if (isComplete)
+              IconButton(
+                onPressed: () => _showPhoneEditSheet(context),
+                icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textSecondary),
+                tooltip: 'Edit Phone Number',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              )
+            else
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: AppColors.textMuted,
+                size: 14,
+              ),
           ],
         ),
       ),

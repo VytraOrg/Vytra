@@ -896,42 +896,58 @@ class _CustomerHomeState extends State<CustomerHome> {
   Widget _buildCategoryList() {
     return SizedBox(
       height: 100,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        itemCount: categories.length,
-        itemBuilder: (context, index) {
-          final cat = categories[index];
-          final isSelected = selectedCategory == cat['name'];
-          return GestureDetector(
-            onTap: () {
-              setState(() {
-                selectedCategory = cat['name'];
-                _loadData();
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: isSelected ? null : AppShadows.soft,
-                      border: Border.all(
-                        color: isSelected ? Colors.transparent : AppColors.primaryLight,
-                        width: 1.2,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: (constraints.maxWidth - AppSpacing.md * 2).clamp(0.0, double.infinity),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: categories.map((cat) {
+                  final isSelected = selectedCategory == cat['name'];
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        selectedCategory = cat['name'];
+                        _loadData();
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Column(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              boxShadow: isSelected ? null : AppShadows.soft,
+                              border: Border.all(
+                                color: isSelected ? Colors.transparent : AppColors.primaryLight,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 30,
+                              backgroundColor: isSelected ? cat['color'] : Colors.white,
+                              child: Icon(cat['icon'], color: isSelected ? Colors.white : cat['color']),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            cat['name'],
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: CircleAvatar(
-                      radius: 30,
-                      backgroundColor: isSelected ? cat['color'] : Colors.white,
-                      child: Icon(cat['icon'], color: isSelected ? Colors.white : cat['color']),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(cat['name'], style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                ],
+                  );
+                }).toList(),
               ),
             ),
           );

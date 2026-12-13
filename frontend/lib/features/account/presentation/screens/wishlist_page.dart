@@ -5,7 +5,9 @@ import '../../../../core/design_system.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/app_notification.dart';
 import '../../../shop/domain/entities/product_entity.dart';
+import '../../../shop/presentation/controllers/shop_controller.dart';
 import '../../../cart/presentation/controllers/cart_controller.dart';
+import '../wishlist_controller.dart';
 
 class WishlistPage extends StatefulWidget {
   final bool isTab;
@@ -16,50 +18,20 @@ class WishlistPage extends StatefulWidget {
 }
 
 class _WishlistPageState extends State<WishlistPage> {
-  // Mock wishlist items using the Product class
-  final List<Product> _wishlistItems = [
-    Product(
-      id: 'prod_banana_123',
-      name: 'Fresh Organic Bananas',
-      description: 'Sweet and rich in potassium, direct from local farms.',
-      category: 'Fruits',
-      price: 60,
-      unit: '1 kg',
-      stockQuantity: 15,
-      imageUrl: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&q=80&w=400',
-      shopId: '6a258d2d7cd66fc03fe14a3c',
-      shopName: 'Fresh Mart',
-    ),
-    Product(
-      id: 'prod_milk_456',
-      name: 'Amul Taaza Toned Milk',
-      description: 'Fresh homogenized milk, pasteurized for quality.',
-      category: 'Dairy',
-      price: 54,
-      unit: '1 L',
-      stockQuantity: 20,
-      imageUrl: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&q=80&w=400',
-      shopId: '6a258d2d7cd66fc03fe14a3c',
-      shopName: 'Fresh Mart',
-    ),
-    Product(
-      id: 'prod_eggs_789',
-      name: 'Farm Fresh Brown Eggs',
-      description: 'High-protein, farm fresh brown eggs, pack of 6.',
-      category: 'Dairy & Eggs',
-      price: 75,
-      unit: '6 pcs',
-      stockQuantity: 8,
-      imageUrl: 'https://images.unsplash.com/photo-1516448620398-c5f44bf9f441?auto=format&fit=crop&q=80&w=400',
-      shopId: '6a258d2d7cd66fc03fe14a3c',
-      shopName: 'Green Grocery',
-    ),
-  ];
+  final WishlistController _wishlistController = WishlistController.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final shopProducts = context.read<ShopController>().searchResults;
+      _wishlistController.syncWithCatalog(shopProducts);
+    });
+  }
 
   void _removeFromWishlist(String id) {
-    setState(() {
-      _wishlistItems.removeWhere((item) => item.id == id);
-    });
+    _wishlistController.remove(id);
     AppNotification.showSuccess(
       context,
       'Removed from Wishlist',
@@ -107,8 +79,12 @@ class _WishlistPageState extends State<WishlistPage> {
         title: const Text('My Wishlist', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18)),
         centerTitle: true,
       ),
-      body: _wishlistItems.isEmpty
-          ? Center(
+      body: AnimatedBuilder(
+        animation: _wishlistController,
+        builder: (context, _) {
+          final wishlistItems = _wishlistController.items;
+          if (wishlistItems.isEmpty) {
+            return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -116,26 +92,27 @@ class _WishlistPageState extends State<WishlistPage> {
                   const SizedBox(height: AppSpacing.md),
                   const Text('Your Wishlist is Empty', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
                   const SizedBox(height: 4),
-                  const Text('Save items you love here to buy them later.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  const Text('Tap the heart icon on any product to save it here.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                 ],
               ),
-            ).animate().fadeIn(duration: 400.ms)
-          : GridView.builder(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                (widget.isTab ? 120 : AppSpacing.lg) + MediaQuery.of(context).padding.bottom,
-              ),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: AppSpacing.md,
-                mainAxisSpacing: AppSpacing.md,
-                childAspectRatio: 0.65,
-              ),
-              itemCount: _wishlistItems.length,
-              itemBuilder: (context, index) {
-                final product = _wishlistItems[index];
+            ).animate().fadeIn(duration: 400.ms);
+          }
+          return GridView.builder(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              (widget.isTab ? 120 : AppSpacing.lg) + MediaQuery.of(context).padding.bottom,
+            ),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: AppSpacing.md,
+              mainAxisSpacing: AppSpacing.md,
+              childAspectRatio: 0.65,
+            ),
+            itemCount: wishlistItems.length,
+            itemBuilder: (context, index) {
+              final product = wishlistItems[index];
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -218,8 +195,10 @@ class _WishlistPageState extends State<WishlistPage> {
                     ),
                   ),
                 ).animate().fadeIn(delay: (index * 100).ms).scale(begin: const Offset(0.95, 0.95));
-              },
-            ),
+            },
+          );
+        },
+      ),
     );
   }
 }

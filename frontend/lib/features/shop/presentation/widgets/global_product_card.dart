@@ -5,6 +5,7 @@ import '../../../../core/design_system.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/app_notification.dart';
 import '../../data/product_model.dart';
+import '../../../account/presentation/wishlist_controller.dart';
 import '../../../cart/presentation/controllers/cart_controller.dart';
 import '../screens/product_list.dart';
 
@@ -53,11 +54,48 @@ class GlobalProductCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            AppNetworkImage(
-              imageUrl: product.imageUrl ?? "",
-              height: 90,
-              width: 90,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+            Stack(
+              children: [
+                AppNetworkImage(
+                  imageUrl: product.imageUrl ?? "",
+                  height: 90,
+                  width: 90,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: AnimatedBuilder(
+                    animation: WishlistController.instance,
+                    builder: (context, _) {
+                      final isSaved = WishlistController.instance.isSaved(product.id);
+                      return GestureDetector(
+                        onTap: () {
+                          final added = WishlistController.instance.toggle(product);
+                          AppNotification.showSuccess(
+                            context,
+                            added ? 'Saved to Wishlist' : 'Removed from Wishlist',
+                            isTab: isTab,
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            shape: BoxShape.circle,
+                            boxShadow: AppShadows.soft,
+                          ),
+                          child: Icon(
+                            isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                            size: 15,
+                            color: isSaved ? Colors.redAccent : AppColors.textSecondary,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
