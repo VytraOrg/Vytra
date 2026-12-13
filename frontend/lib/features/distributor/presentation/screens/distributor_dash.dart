@@ -42,65 +42,70 @@ class _DistributorDashState extends State<DistributorDash> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _index,
+      body: Stack(
         children: [
-          DistributorHomeTab(onNavigate: _go),
-          const DistributorOrdersPage(),
-          const DistributorInventoryPage(),
-          const DistributorSalesReport(),
-          DistributorProfilePage(
-            onLogout: () async {
-              await context.read<AuthController>().logout();
-              if (mounted) {
-                Navigator.of(context).pushNamedAndRemoveUntil('/login', (r) => false);
-              }
-            },
+          IndexedStack(
+            index: _index,
+            children: [
+              DistributorHomeTab(onNavigate: _go),
+              const DistributorOrdersPage(),
+              const DistributorInventoryPage(),
+              const DistributorSalesReport(),
+              DistributorProfilePage(
+                onLogout: () async {
+                  await context.read<AuthController>().logout();
+                  if (mounted) {
+                    Navigator.of(context).pushNamedAndRemoveUntil('/login', (r) => false);
+                  }
+                },
+              ),
+            ],
+          ),
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: DistributorController.instance,
+              builder: (context, _) {
+                final isUpdating = DistributorController.instance.isUpdatingRates;
+                if (isUpdating && _index == 2) {
+                  return const SizedBox.shrink();
+                }
+                return FloatingNavBlurOverlay(
+                  navBar: FloatingPillNavBar(
+                    currentIndex: _index,
+                    onTabSelected: _go,
+                    items: const [
+                      NavBarItem(
+                        label: "Overview",
+                        selectedIcon: Icons.dashboard_rounded,
+                        unselectedIcon: Icons.dashboard_outlined,
+                      ),
+                      NavBarItem(
+                        label: "Orders",
+                        selectedIcon: Icons.receipt_long_rounded,
+                        unselectedIcon: Icons.receipt_long_outlined,
+                      ),
+                      NavBarItem(
+                        label: "Inventory",
+                        selectedIcon: Icons.inventory_2_rounded,
+                        unselectedIcon: Icons.inventory_2_outlined,
+                      ),
+                      NavBarItem(
+                        label: "Reports",
+                        selectedIcon: Icons.bar_chart_rounded,
+                        unselectedIcon: Icons.bar_chart_outlined,
+                      ),
+                      NavBarItem(
+                        label: "Profile",
+                        selectedIcon: Icons.person_rounded,
+                        unselectedIcon: Icons.person_outline_rounded,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ],
-      ),
-      bottomNavigationBar: AnimatedBuilder(
-        animation: DistributorController.instance,
-        builder: (context, _) {
-          final isUpdating = DistributorController.instance.isUpdatingRates;
-          if (isUpdating && _index == 2) {
-            return const SizedBox.shrink();
-          }
-          return SafeArea(
-            top: false,
-            child: FloatingPillNavBar(
-              currentIndex: _index,
-              onTabSelected: _go,
-              items: const [
-                NavBarItem(
-                  label: "Overview",
-                  selectedIcon: Icons.dashboard_rounded,
-                  unselectedIcon: Icons.dashboard_outlined,
-                ),
-                NavBarItem(
-                  label: "Orders",
-                  selectedIcon: Icons.receipt_long_rounded,
-                  unselectedIcon: Icons.receipt_long_outlined,
-                ),
-                NavBarItem(
-                  label: "Inventory",
-                  selectedIcon: Icons.inventory_2_rounded,
-                  unselectedIcon: Icons.inventory_2_outlined,
-                ),
-                NavBarItem(
-                  label: "Reports",
-                  selectedIcon: Icons.bar_chart_rounded,
-                  unselectedIcon: Icons.bar_chart_outlined,
-                ),
-                NavBarItem(
-                  label: "Profile",
-                  selectedIcon: Icons.person_rounded,
-                  unselectedIcon: Icons.person_outline_rounded,
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }
@@ -131,7 +136,7 @@ class DistributorHomeTab extends StatelessWidget {
               SliverToBoxAdapter(child: _header(context, c)),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

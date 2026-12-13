@@ -110,8 +110,8 @@ class _DistributorInventoryPageState extends State<DistributorInventoryPage> {
             .toList();
         final available = c.inventory.where((p) => p.isAvailable).length;
 
-        final double bottomMargin = widget.showBack ? 20.0 : 88.0;
-        final double listBottomPadding = updating ? 110.0 : (widget.showBack ? 90.0 : 165.0);
+        final double bottomMargin = widget.showBack ? 20.0 : 96.0;
+        final double listBottomPadding = updating ? 96.0 : (widget.showBack ? 90.0 : 165.0);
 
         return Scaffold(
           backgroundColor: AppColors.background,

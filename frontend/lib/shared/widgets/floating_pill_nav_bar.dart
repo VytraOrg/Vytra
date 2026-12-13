@@ -1,6 +1,90 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/design_system.dart';
+
+/// Progressive backdrop blur and gradient fade placed behind [FloatingPillNavBar].
+class FloatingNavBlurOverlay extends StatelessWidget {
+  final Widget navBar;
+
+  const FloatingNavBlurOverlay({
+    super.key,
+    required this.navBar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 140,
+          child: IgnorePointer(
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ShaderMask(
+                    shaderCallback: (Rect bounds) {
+                      return LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.15),
+                          Colors.black.withValues(alpha: 0.7),
+                          Colors.black,
+                        ],
+                        stops: const [0.0, 0.28, 0.65, 1.0],
+                      ).createShader(bounds);
+                    },
+                    blendMode: BlendMode.dstIn,
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+                      child: Container(color: Colors.transparent),
+                    ),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.background.withValues(alpha: 0.0),
+                          AppColors.background.withValues(alpha: 0.25),
+                          AppColors.background.withValues(alpha: 0.7),
+                          AppColors.background.withValues(alpha: 0.95),
+                        ],
+                        stops: const [0.0, 0.3, 0.7, 1.0],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            onVerticalDragStart: (_) {},
+            onVerticalDragUpdate: (_) {},
+            child: SafeArea(
+              top: false,
+              child: navBar,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// Configurable item model for the unified [FloatingPillNavBar].
 class NavBarItem {
@@ -50,7 +134,7 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
   late Animation<double> _pillScaleAnim;
 
   Animation<double>? _anim;
-  double _position = 0.0;
+  final ValueNotifier<double> _position = ValueNotifier<double>(0.0);
   int _lastHapticIndex = 0;
 
   List<NavBarItem> get _effectiveItems {
@@ -91,7 +175,7 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
   @override
   void initState() {
     super.initState();
-    _position = widget.currentIndex.toDouble().clamp(0.0, _maxIndex.toDouble());
+    _position.value = widget.currentIndex.toDouble().clamp(0.0, _maxIndex.toDouble());
     _lastHapticIndex = widget.currentIndex;
 
     _animController = AnimationController(
@@ -108,7 +192,7 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
       CurvedAnimation(parent: _scaleController, curve: Curves.easeOutCubic),
     );
 
-    _pillScaleAnim = Tween<double>(begin: 1.0, end: 1.08).animate(
+    _pillScaleAnim = Tween<double>(begin: 1.0, end: 1.12).animate(
       CurvedAnimation(parent: _scaleController, curve: Curves.easeOutCubic),
     );
   }
@@ -124,6 +208,7 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
 
   @override
   void dispose() {
+    _position.dispose();
     _animController.dispose();
     _scaleController.dispose();
     super.dispose();
@@ -131,13 +216,11 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
 
   void _animateTo(double target) {
     _animController.stop();
-    final start = _position;
+    final start = _position.value;
     _anim = Tween<double>(begin: start, end: target).animate(
       CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
     )..addListener(() {
-        setState(() {
-          _position = _anim!.value;
-        });
+        _position.value = _anim!.value;
       });
     _animController.forward(from: 0.0);
   }
@@ -151,27 +234,26 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
     if (totalWidth <= 0 || _itemCount == 0) return;
     final tabWidth = totalWidth / _itemCount;
     final delta = details.primaryDelta! / tabWidth;
-    final newPos = (_position + delta).clamp(0.0, _maxIndex.toDouble());
+    final newPos = (_position.value + delta).clamp(0.0, _maxIndex.toDouble());
     final roundedIndex = newPos.round();
     if (roundedIndex != _lastHapticIndex) {
       _lastHapticIndex = roundedIndex;
       HapticFeedback.selectionClick();
     }
-    setState(() {
-      _position = newPos;
-    });
+    _position.value = newPos;
   }
 
   void _onHorizontalDragEnd(DragEndDetails details) {
     _scaleController.reverse();
     final velocity = details.primaryVelocity ?? 0.0;
+    final pos = _position.value;
     int targetIndex;
     if (velocity > 350) {
-      targetIndex = (_position.floor() + 1).clamp(0, _maxIndex);
+      targetIndex = (pos.floor() + 1).clamp(0, _maxIndex);
     } else if (velocity < -350) {
-      targetIndex = (_position.ceil() - 1).clamp(0, _maxIndex);
+      targetIndex = (pos.ceil() - 1).clamp(0, _maxIndex);
     } else {
-      targetIndex = _position.round().clamp(0, _maxIndex);
+      targetIndex = pos.round().clamp(0, _maxIndex);
     }
 
     _animateTo(targetIndex.toDouble());
@@ -198,77 +280,73 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
     final items = _effectiveItems;
     final count = items.length;
 
-    return AnimatedBuilder(
-      animation: Listenable.merge([_animController, _scaleController]),
-      builder: (context, child) {
-        final activeIndex = _position.round().clamp(0, _maxIndex);
-
-        return Transform.scale(
-          scale: _navScaleAnim.value,
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(
-                color: AppColors.primaryLight,
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(
-                    alpha: 0.12 + 0.06 * _scaleController.value,
-                  ),
-                  blurRadius: 24 + 6 * _scaleController.value,
-                  spreadRadius: 0,
-                  offset: Offset(0, 8 + 2 * _scaleController.value),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _scaleController,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _navScaleAnim.value,
+            child: child,
+          );
+        },
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: AppColors.primaryLight,
+              width: 1.2,
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(30),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final totalWidth = constraints.maxWidth;
-                  final tabWidth = totalWidth > 0 && count > 0 ? totalWidth / count : 60.0;
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.14),
+                blurRadius: 24,
+                spreadRadius: 0,
+                offset: const Offset(0, 8),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final totalWidth = constraints.maxWidth;
+              final tabWidth = totalWidth > 0 && count > 0 ? totalWidth / count : 60.0;
 
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragStart: _onHorizontalDragStart,
-                    onHorizontalDragUpdate: (details) =>
-                        _onHorizontalDragUpdate(details, totalWidth),
-                    onHorizontalDragEnd: _onHorizontalDragEnd,
-                    onHorizontalDragCancel: _onHorizontalDragCancel,
-                    child: Stack(
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: _onHorizontalDragStart,
+                onHorizontalDragUpdate: (details) =>
+                    _onHorizontalDragUpdate(details, totalWidth),
+                onHorizontalDragEnd: _onHorizontalDragEnd,
+                onHorizontalDragCancel: _onHorizontalDragCancel,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _position,
+                  builder: (context, pos, _) {
+                    final activeIndex = pos.round().clamp(0, _maxIndex);
+                    return Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        // Symmetrical sliding selection pill with dynamic zoom
+                        // Flipkart-style sliding selection pill: flush when idle, pops out past borders while dragging
                         Positioned(
-                          left: _position * tabWidth + 3,
-                          top: 3,
-                          bottom: 3,
-                          width: tabWidth - 6 > 0 ? tabWidth - 6 : 0,
-                          child: Transform.scale(
-                            scale: _pillScaleAnim.value,
+                          left: pos * tabWidth + 2,
+                          top: 2,
+                          bottom: 2,
+                          width: tabWidth - 4 > 0 ? tabWidth - 4 : 0,
+                          child: AnimatedBuilder(
+                            animation: _scaleController,
+                            builder: (context, pillChild) => Transform.scale(
+                              scale: _pillScaleAnim.value,
+                              child: pillChild,
+                            ),
                             child: Container(
                               decoration: BoxDecoration(
                                 color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(24),
-                                boxShadow: _scaleController.value > 0.01
-                                    ? [
-                                        BoxShadow(
-                                          color: AppColors.primary.withValues(
-                                            alpha: 0.14 * _scaleController.value,
-                                          ),
-                                          blurRadius: 8 * _scaleController.value,
-                                          offset: Offset(0, 2 * _scaleController.value),
-                                        ),
-                                      ]
-                                    : null,
+                                borderRadius: BorderRadius.circular(30),
                               ),
                             ),
                           ),
@@ -285,14 +363,14 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
                           ),
                         ),
                       ],
-                    ),
-                  );
-                },
-              ),
-            ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -310,7 +388,7 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
         onTap: () => _onTabTapped(index),
         child: Container(
           color: Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -353,11 +431,18 @@ class _FloatingPillNavBarState extends State<FloatingPillNavBar>
                 duration: const Duration(milliseconds: 150),
                 style: TextStyle(
                   color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   letterSpacing: 0.1,
                 ),
-                child: Text(item.label),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
               ),
             ],
           ),
