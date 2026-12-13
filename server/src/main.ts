@@ -60,7 +60,7 @@ async function bootstrap() {
     }),
   );
 
-  // 4. Swagger Documentation (disabled in production unless explicitly enabled)
+  // 4. Swagger Documentation (disabled in production unless explicitly enabled; keep 200 OK for Render /docs health check)
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
     const config = new DocumentBuilder()
       .setTitle('Local Commerce API')
@@ -70,6 +70,10 @@ async function bootstrap() {
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('docs', app, document);
+  } else {
+    app.getHttpAdapter().get('/docs', (_req: any, res: any) => {
+      res.status(200).json({ status: 'ok' });
+    });
   }
 
   const configService = app.get(ConfigService);
