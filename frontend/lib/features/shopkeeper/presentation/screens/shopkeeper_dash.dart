@@ -10,12 +10,14 @@ import '../../../auth/presentation/screens/verification_page.dart';
 import '../../../shop/data/shop_model.dart';
 import '../../../shop/data/product_model.dart';
 import '../../../orders/domain/order_model.dart';
+import '../../../orders/presentation/screens/order_details_page.dart';
 import 'inventory_page.dart';
 import 'analytics_page.dart';
 import '../../../../shared/widgets/floating_pill_nav_bar.dart';
 
 class ShopkeeperDash extends StatefulWidget {
-  const ShopkeeperDash({super.key});
+  final ShopModel? initialShop;
+  const ShopkeeperDash({super.key, this.initialShop});
 
   @override
   State<ShopkeeperDash> createState() => _ShopkeeperDashState();
@@ -24,12 +26,15 @@ class ShopkeeperDash extends StatefulWidget {
 class _ShopkeeperDashState extends State<ShopkeeperDash> {
   int _currentIndex = 0;
   String _selectedStatusFilter = 'All';
+  bool _showDistributorOrders = false;
   bool _isShopOpen = true;
   ShopModel? _myShop;
   bool _isLoadingShop = true;
 
   List<ProductModel> _products = [];
   List<OrderModel> _orders = [];
+  List<OrderModel> _distributorOrders = [];
+  Map<String, dynamic>? _activeOffer;
   bool _isLoadingOrders = true;
 
   double _revenue = 0.0;
@@ -40,23 +45,35 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialShop != null) {
+      _myShop = widget.initialShop;
+      _isShopOpen = widget.initialShop!.status == 'Open';
+      _isLoadingShop = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadDashboardData();
+      _loadDashboardData(skipShopFetch: widget.initialShop != null);
     });
   }
 
-  Future<void> _loadDashboardData() async {
+  Future<void> _loadDashboardData({bool skipShopFetch = false}) async {
     setState(() {
-      _isLoadingShop = true;
+      if (!skipShopFetch || _myShop == null) {
+        _isLoadingShop = true;
+      }
       _isLoadingOrders = true;
     });
 
     try {
       final apiClient = context.read<ApiClient>();
       
-      // 1. Fetch current shop details
-      final shopResponse = await apiClient.get('/shops/my');
-      final myShop = ShopModel.fromJson(Map<String, dynamic>.from(shopResponse));
+      // 1. Fetch current shop details only if not already provided
+      ShopModel myShop;
+      if (skipShopFetch && _myShop != null) {
+        myShop = _myShop!;
+      } else {
+        final shopResponse = await apiClient.get('/shops/my');
+        myShop = ShopModel.fromJson(Map<String, dynamic>.from(shopResponse));
+      }
       
       setState(() {
         _myShop = myShop;
@@ -64,11 +81,13 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
         _isLoadingShop = false;
       });
 
-      // 2. Fetch products and orders for this shop
+      // 2. Fetch products, incoming orders, placed distributor orders, and offers
       final productsFuture = apiClient.get('/products?shopId=${myShop.id}&limit=100');
       final ordersFuture = apiClient.get('/orders/my-shop');
+      final offersFuture = apiClient.get('/offers/my').catchError((_) => []);
+      final myPlacedOrdersFuture = apiClient.get('/orders/my').catchError((_) => []);
 
-      final results = await Future.wait([productsFuture, ordersFuture]);
+      final results = await Future.wait([productsFuture, ordersFuture, offersFuture, myPlacedOrdersFuture]);
 
       // Parse products
       final productsResponse = results[0];
@@ -84,9 +103,30 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
           : (ordersResponse is Map ? (ordersResponse['items'] as List? ?? []) : []);
       final orders = orderItems.map((e) => OrderModel.fromJson(Map<String, dynamic>.from(e))).toList();
 
+      // Parse active offer
+      final offersResponse = results[2];
+      Map<String, dynamic>? activeOffer;
+      if (offersResponse is List) {
+        for (final raw in offersResponse) {
+          if (raw is Map && raw['isActive'] == true) {
+            activeOffer = Map<String, dynamic>.from(raw);
+            break;
+          }
+        }
+      }
+
+      // Parse placed distributor orders
+      final placedResponse = results[3];
+      final List<dynamic> placedItems = placedResponse is List
+          ? placedResponse
+          : (placedResponse is Map ? (placedResponse['items'] as List? ?? []) : []);
+      final distributorOrders = placedItems.map((e) => OrderModel.fromJson(Map<String, dynamic>.from(e))).toList();
+
       setState(() {
         _products = products;
         _orders = orders;
+        _distributorOrders = distributorOrders;
+        _activeOffer = activeOffer;
 
         // Calculate Stats
         _revenue = orders
@@ -280,21 +320,36 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
     final List<Widget> pages = [
       _buildDashboardTab(context, authController),
       _buildOrdersTab(),
-      InventoryPage(shopId: _myShop?.id),
-      AnalyticsPage(orders: _orders, products: _products),
+      InventoryPage(
+        shopId: _myShop?.id,
+        initialProducts: _products,
+        onBack: () => setState(() => _currentIndex = 0),
+      ),
+      AnalyticsPage(
+        orders: _orders,
+        products: _products,
+        onBack: () => setState(() => _currentIndex = 0),
+      ),
       _buildProfileTab(context, authController),
     ];
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      extendBody: true,
-      body: _isLoadingShop && _myShop == null
-          ? const Center(child: CircularProgressIndicator())
-          : IndexedStack(
-              index: _currentIndex,
-              children: pages,
+      body: Stack(
+        children: [
+          _isLoadingShop && _myShop == null
+              ? const Center(child: CircularProgressIndicator())
+              : IndexedStack(
+                  index: _currentIndex,
+                  children: pages,
+                ),
+          Positioned.fill(
+            child: FloatingNavBlurOverlay(
+              navBar: _buildBottomNavigationBar(),
             ),
-      bottomNavigationBar: _buildBottomNavigationBar(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -303,12 +358,16 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
     final user = authController.currentUser;
     final businessName = _myShop?.name ?? user?.businessName ?? 'Your Store';
 
-    return MediaQuery.removePadding(
-      context: context,
-      removeTop: true,
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
+    return RefreshIndicator(
+      color: AppColors.primary,
+      edgeOffset: MediaQuery.of(context).padding.top,
+      onRefresh: _loadDashboardData,
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: true,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           // 1. Hero Header Section
           SliverToBoxAdapter(
             child: Container(
@@ -367,6 +426,10 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
                 _buildSectionHeader("Quick Actions"),
                 const SizedBox(height: AppSpacing.sm),
                 _buildQuickActionsRow(context),
+                if (_activeOffer != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildActiveOfferCard(),
+                ],
                 const SizedBox(height: AppSpacing.xl),
 
                 // 5. Sales Analytics Weekly Chart
@@ -401,7 +464,8 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
               ]),
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -415,18 +479,6 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
               Text(
                 businessName,
                 style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
@@ -1385,8 +1437,9 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
   }
 
   Widget _buildOrdersTab() {
+    final activeSource = _showDistributorOrders ? _distributorOrders : _orders;
     // Filter the orders based on selected filter
-    final filteredOrders = _orders.where((order) {
+    final filteredOrders = activeSource.where((order) {
       if (_selectedStatusFilter == 'All') return true;
       if (_selectedStatusFilter == 'Pending') {
         return order.status == 'Placed' || order.status == 'Processing';
@@ -1397,11 +1450,28 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("Incoming Orders", style: TextStyle(fontWeight: FontWeight.bold)),
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => setState(() => _currentIndex = 0),
+        ),
+        title: Text(
+          _showDistributorOrders ? "Distributor Orders" : "Incoming Orders",
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         actions: [
+          if (_showDistributorOrders)
+            TextButton.icon(
+              onPressed: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const DistributorList()));
+                _loadDashboardData();
+              },
+              icon: const Icon(Icons.add_shopping_cart_rounded, size: 18, color: AppColors.primary),
+              label: const Text("Order Stock", style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadDashboardData,
@@ -1415,6 +1485,61 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      boxShadow: AppShadows.soft,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _showDistributorOrders = false),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: !_showDistributorOrders ? AppColors.primary : Colors.transparent,
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                              ),
+                              child: Text(
+                                "Incoming (${_orders.length})",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: !_showDistributorOrders ? Colors.white : AppColors.textSecondary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _showDistributorOrders = true),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: _showDistributorOrders ? AppColors.primary : Colors.transparent,
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                              ),
+                              child: Text(
+                                "Distributor (${_distributorOrders.length})",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: _showDistributorOrders ? Colors.white : AppColors.textSecondary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   _buildFilterPills(),
                   Expanded(
                     child: filteredOrders.isEmpty
@@ -1425,9 +1550,22 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
                                 Icon(Icons.shopping_bag_outlined, size: 48, color: AppColors.textMuted.withOpacity(0.5)),
                                 const SizedBox(height: 16),
                                 Text(
-                                  "No $_selectedStatusFilter orders yet",
+                                  _showDistributorOrders
+                                      ? "No distributor orders placed yet"
+                                      : "No $_selectedStatusFilter orders yet",
                                   style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold),
                                 ),
+                                if (_showDistributorOrders) ...[
+                                  const SizedBox(height: 12),
+                                  ElevatedButton.icon(
+                                    onPressed: () async {
+                                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const DistributorList()));
+                                      _loadDashboardData();
+                                    },
+                                    icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                                    label: const Text("Browse Stock Partners"),
+                                  ),
+                                ],
                               ],
                             ),
                           )
@@ -1436,6 +1574,9 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
                             padding: const EdgeInsets.only(bottom: 100),
                             itemCount: filteredOrders.length,
                             itemBuilder: (context, index) {
+                              if (_showDistributorOrders) {
+                                return _buildPlacedDistributorOrderCard(filteredOrders[index]);
+                              }
                               try {
                                 final order = filteredOrders[index];
                                 return _OrderCard(
@@ -1467,6 +1608,78 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildPlacedDistributorOrderCard(OrderModel order) {
+    final shortId = order.id.length > 6 ? order.id.substring(order.id.length - 6).toUpperCase() : order.id.toUpperCase();
+    final statusColor = _getOrderStatusColor(order.status);
+    final itemsSummary = order.items.map((it) => '${it.quantity}x ${it.name}').join(', ');
+
+    return InkWell(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => OrderDetailsPage(order: order)),
+        );
+        _loadDashboardData();
+      },
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          boxShadow: AppShadows.soft,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Order #$shortId",
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    order.status,
+                    style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              itemsSummary.isNotEmpty ? itemsSummary : "${order.items.length} items",
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _getFormattedTimeAgo(order.createdAt),
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+                Text(
+                  "₹${order.totalAmount.toStringAsFixed(2)}",
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.primary),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1539,6 +1752,11 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => setState(() => _currentIndex = 0),
+        ),
         title: const Text("Store Profile", style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
@@ -1612,7 +1830,16 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
                   _buildProfileTile(Icons.storefront_rounded, "Store Name", _myShop?.name ?? user?.businessName ?? 'Merchant Agency'),
                   _buildProfileTile(Icons.category_rounded, "Category", _myShop?.category ?? "Grocery & Staples"),
                   _buildProfileTile(Icons.account_balance_rounded, "Settlement Account", "State Bank of India (•••• 5678)"),
-                  _buildProfileTile(Icons.phone_rounded, "Contact Number", user?.phone ?? '+91 98765 43210'),
+                  _buildProfileTile(
+                    Icons.phone_rounded,
+                    "Contact Number",
+                    (user?.phone != null && user!.phone.trim().isNotEmpty)
+                        ? user.phone
+                        : ((_myShop?.ownerPhone != null && _myShop!.ownerPhone!.trim().isNotEmpty)
+                            ? _myShop!.ownerPhone!
+                            : 'Not set'),
+                    onEdit: () => _showEditPhoneBottomSheet(context, authController),
+                  ),
                 ],
               ),
             ),
@@ -1742,11 +1969,145 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
     );
   }
 
-  Widget _buildProfileTile(IconData icon, String title, String val) {
+  Widget _buildProfileTile(IconData icon, String title, String val, {VoidCallback? onEdit}) {
     return ListTile(
       leading: Icon(icon, color: AppColors.primary, size: 20),
       title: Text(title, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-      trailing: Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+          if (onEdit != null) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 17, color: AppColors.textSecondary),
+              onPressed: onEdit,
+              tooltip: 'Edit $title',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _showEditPhoneBottomSheet(BuildContext context, AuthController authController) {
+    final currentPhone = (authController.currentUser?.phone ?? _myShop?.ownerPhone ?? '').trim();
+    final digitsOnly = currentPhone.replaceFirst(RegExp(r'^\+91\s*'), '');
+    final phoneController = TextEditingController(text: digitsOnly);
+    final formKey = GlobalKey<FormState>();
+    bool isSaving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Container(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+            left: 24,
+            right: 24,
+            top: 24,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.textMuted.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Update Contact Number',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Enter your 10-digit business mobile number.',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  controller: phoneController,
+                  keyboardType: TextInputType.phone,
+                  maxLength: 10,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.phone_iphone_rounded, color: AppColors.primary),
+                    prefixText: '+91 ',
+                    hintText: 'Enter 10-digit number',
+                    counterText: '',
+                    filled: true,
+                    fillColor: AppColors.background,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  validator: (val) {
+                    final digits = (val ?? '').trim();
+                    if (digits.isEmpty) return 'Please enter a phone number';
+                    if (!RegExp(r'^\d{10}$').hasMatch(digits)) {
+                      return 'Enter a valid 10-digit phone number';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setSheetState(() => isSaving = true);
+                          try {
+                            await authController.updatePhone('+91 ${phoneController.text.trim()}');
+                            if (!mounted) return;
+                            if (sheetContext.mounted) Navigator.pop(sheetContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Contact number updated successfully!')),
+                            );
+                          } catch (e) {
+                            if (!sheetContext.mounted) return;
+                            setSheetState(() => isSaving = false);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to update number: $e')),
+                            );
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: isSaving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text('Save Contact Number', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1931,9 +2292,82 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
     );
   }
 
+  Widget _buildActiveOfferCard() {
+    final offer = _activeOffer;
+    if (offer == null) return const SizedBox.shrink();
+    final title = (offer['title'] ?? 'Store Offer').toString();
+    final discount = (offer['discountPercent'] as num?)?.toDouble() ?? 0;
+    final minOrder = (offer['minOrderAmount'] as num?)?.toDouble() ?? 0;
+    final offerId = (offer['_id'] ?? offer['id'] ?? '').toString();
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.success.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.local_offer_rounded, color: AppColors.success, size: 20),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "LIVE OFFER: $title",
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  "${discount.toStringAsFixed(discount % 1 == 0 ? 0 : 1)}% OFF${minOrder > 0 ? ' on orders above ₹${minOrder.toStringAsFixed(0)}' : ' on all orders'}",
+                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: offerId.isEmpty ? null : () => _deactivateOffer(offerId),
+            child: const Text("End", style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deactivateOffer(String offerId) async {
+    try {
+      final apiClient = context.read<ApiClient>();
+      await apiClient.delete('/offers/$offerId');
+      if (!mounted) return;
+      setState(() {
+        _activeOffer = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Store offer ended.")),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Failed to end offer: $e")),
+      );
+    }
+  }
+
   void _showCreateOfferBottomSheet(BuildContext context) {
     final TextEditingController offerName = TextEditingController();
     final TextEditingController discountVal = TextEditingController();
+    final TextEditingController minOrderVal = TextEditingController();
+    bool isSubmitting = false;
+    String? validationError;
 
     showModalBottomSheet(
       context: context,
@@ -1941,36 +2375,114 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20)),
       ),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: Text("Create Store Offer", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-            const SizedBox(height: AppSpacing.lg),
-            TextField(
-              controller: offerName,
-              decoration: const InputDecoration(labelText: "Offer Name (e.g. Monsoon Special)", border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: discountVal,
-              decoration: const InputDecoration(labelText: "Discount Percentage (e.g. 10%)", border: OutlineInputBorder()),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text("Offer '${offerName.text}' created successfully!")),
-                );
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-              child: const Text("Launch Offer", style: TextStyle(color: Colors.white)),
-            ),
-          ],
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+            left: 20,
+            right: 20,
+            top: 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: Text("Create Store Offer", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+              const SizedBox(height: AppSpacing.lg),
+              TextField(
+                controller: offerName,
+                decoration: const InputDecoration(
+                  labelText: "Offer Name (e.g. Monsoon Special)",
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: discountVal,
+                decoration: const InputDecoration(
+                  labelText: "Discount Percentage (1 - 90%)",
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: minOrderVal,
+                decoration: const InputDecoration(
+                  labelText: "Minimum Order Amount ₹ (Optional)",
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+              if (validationError != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(validationError!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              ElevatedButton(
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        final title = offerName.text.trim();
+                        final discount = double.tryParse(discountVal.text.trim());
+                        final minOrder = minOrderVal.text.trim().isEmpty
+                            ? 0.0
+                            : double.tryParse(minOrderVal.text.trim());
+
+                        if (title.isEmpty) {
+                          setSheetState(() => validationError = "Please enter an offer name.");
+                          return;
+                        }
+                        if (discount == null || discount < 1 || discount > 90) {
+                          setSheetState(() => validationError = "Discount must be between 1% and 90%.");
+                          return;
+                        }
+                        if (minOrder == null || minOrder < 0) {
+                          setSheetState(() => validationError = "Minimum order amount must be 0 or more.");
+                          return;
+                        }
+
+                        setSheetState(() {
+                          isSubmitting = true;
+                          validationError = null;
+                        });
+
+                        try {
+                          final apiClient = context.read<ApiClient>();
+                          final created = await apiClient.post('/offers', {
+                            'title': title,
+                            'discountPercent': discount,
+                            'minOrderAmount': minOrder,
+                          });
+                          if (!mounted) return;
+                          setState(() {
+                            _activeOffer = created is Map
+                                ? Map<String, dynamic>.from(created)
+                                : {'title': title, 'discountPercent': discount, 'minOrderAmount': minOrder, 'isActive': true};
+                          });
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text("Offer '$title' (${discount.toStringAsFixed(0)}% OFF) is now live!")),
+                          );
+                        } catch (e) {
+                          if (!sheetContext.mounted) return;
+                          setSheetState(() {
+                            isSubmitting = false;
+                            validationError = "Failed to launch offer: $e";
+                          });
+                        }
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                child: isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Text("Launch Offer", style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1978,10 +2490,8 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
 
   // --- BOTTOM NAVIGATION BAR ---
   Widget _buildBottomNavigationBar() {
-    return SafeArea(
-      top: false,
-      child: FloatingPillNavBar(
-        currentIndex: _currentIndex,
+    return FloatingPillNavBar(
+      currentIndex: _currentIndex,
         onTabSelected: (index) {
           setState(() {
             _currentIndex = index;
@@ -2014,7 +2524,6 @@ class _ShopkeeperDashState extends State<ShopkeeperDash> {
             unselectedIcon: Icons.person_outline_rounded,
           ),
         ],
-      ),
     );
   }
 }

@@ -137,7 +137,7 @@ class _ShopkeeperRouteHandlerState extends State<ShopkeeperRouteHandler> {
     }
 
     if (status == 'Verified') {
-      return const ShopkeeperDash();
+      return ShopkeeperDash(initialShop: _shop);
     }
 
     // Default to verification form

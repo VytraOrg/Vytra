@@ -6,7 +6,9 @@ import '../../../shop/data/product_model.dart';
 
 class InventoryPage extends StatefulWidget {
   final String? shopId;
-  const InventoryPage({super.key, this.shopId});
+  final List<ProductModel>? initialProducts;
+  final VoidCallback? onBack;
+  const InventoryPage({super.key, this.shopId, this.initialProducts, this.onBack});
 
   @override
   State<InventoryPage> createState() => _InventoryPageState();
@@ -20,7 +22,25 @@ class _InventoryPageState extends State<InventoryPage> {
   @override
   void initState() {
     super.initState();
-    _loadProducts();
+    if (widget.initialProducts != null) {
+      _products = List<ProductModel>.from(widget.initialProducts!);
+      _isLoading = false;
+    } else {
+      _loadProducts();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant InventoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialProducts != null &&
+        widget.initialProducts != oldWidget.initialProducts) {
+      setState(() {
+        _products = List<ProductModel>.from(widget.initialProducts!);
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    }
   }
 
   Future<void> _loadProducts() async {
@@ -151,6 +171,11 @@ class _InventoryPageState extends State<InventoryPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: widget.onBack ?? () => Navigator.maybePop(context),
+        ),
         title: const Text(
           "Inventory Manager", 
           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: -0.5),

@@ -6,8 +6,9 @@ import '../../../shop/data/product_model.dart';
 class AnalyticsPage extends StatelessWidget {
   final List<OrderModel> orders;
   final List<ProductModel> products;
+  final VoidCallback? onBack;
 
-  const AnalyticsPage({super.key, required this.orders, required this.products});
+  const AnalyticsPage({super.key, required this.orders, required this.products, this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +49,11 @@ class AnalyticsPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: onBack ?? () => Navigator.maybePop(context),
+        ),
         title: const Text("Performance Insights", 
           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppColors.textPrimary, letterSpacing: -0.5)),
         backgroundColor: Colors.white,
