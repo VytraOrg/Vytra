@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Model, Types, Connection } from 'mongoose';
 import { Order, OrderDocument } from './schemas/order.schema';
@@ -89,7 +89,27 @@ export class OrdersService {
     return this.orderModel.find({ userId: new Types.ObjectId(userId) }).sort({ createdAt: -1 });
   }
 
-  async updateOrderStatus(id: string, status: string) {
+  async updateOrderStatus(id: string, status: string, userId?: string, role?: string) {
+    const existingOrder = await this.orderModel.findById(id).lean().exec();
+    if (!existingOrder) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (userId && role !== 'Admin') {
+      const shop = await this.shopsService.findByOwner(userId);
+      if (!shop) {
+        throw new ForbiddenException('Shop not found for this owner');
+      }
+      const productIds = (existingOrder.items || []).map((i) => i.productId);
+      const ownsOrderItem = await this.productModel.exists({
+        _id: { $in: productIds },
+        shop: shop._id,
+      });
+      if (!ownsOrderItem) {
+        throw new ForbiddenException('You can only update orders for your own shop');
+      }
+    }
+
     const updatedOrder = await this.orderModel
       .findByIdAndUpdate(id, { status }, { new: true })
       .populate('userId', 'name email');

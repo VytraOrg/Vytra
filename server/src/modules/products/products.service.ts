@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Product, ProductDocument } from './schemas/product.schema';
+import { Shop, ShopDocument } from '../shops/schemas/shop.schema';
 import { CacheService } from '../cache/cache.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -16,7 +17,17 @@ export class ProductsService {
     private cacheService: CacheService,
     private synonymsService: SynonymsService,
     private spellcheckService: SpellcheckService,
+    @Optional() @InjectModel(Shop.name) private shopModel?: Model<ShopDocument>,
   ) {}
+
+  private async assertShopOwnership(shopId: any, userId?: string, role?: string) {
+    if (!userId || role === 'Admin' || !this.shopModel) return;
+    const shop = await this.shopModel.findById(shopId).select('owner').lean().exec();
+    if (!shop) throw new NotFoundException('Shop not found');
+    if (shop.owner.toString() !== userId.toString()) {
+      throw new ForbiddenException('You can only manage products for your own shop');
+    }
+  }
 
   async findAll(query: ProductQueryDto) {
     const { page = 1, limit = 10, category, shopId, search } = query;
@@ -81,16 +92,22 @@ export class ProductsService {
     return product;
   }
 
-  async create(createProductDto: CreateProductDto) {
+  async create(createProductDto: CreateProductDto, userId?: string, role?: string) {
+    await this.assertShopOwnership(createProductDto.shop, userId, role);
     const created = new this.productModel(createProductDto);
     const saved = await created.save();
     await this.cacheService.clearPattern('products:*');
     return saved;
   }
 
-  async update(id: string, updateProductDto: UpdateProductDto) {
+  async update(id: string, updateProductDto: UpdateProductDto, userId?: string, role?: string) {
+    const existing = await this.productModel.findById(id).select('shop').lean().exec();
+    if (!existing) throw new NotFoundException('Product not found');
+    await this.assertShopOwnership(existing.shop, userId, role);
+
     const updateData: any = { ...updateProductDto };
     if (updateData.shop) {
+      await this.assertShopOwnership(updateData.shop, userId, role);
       try {
         updateData.shop = new Types.ObjectId(updateData.shop);
       } catch (e) {}
@@ -401,7 +418,11 @@ export class ProductsService {
     };
   }
 
-  async remove(id: string) {
+  async remove(id: string, userId?: string, role?: string) {
+    const existing = await this.productModel.findById(id).select('shop').lean().exec();
+    if (!existing) throw new NotFoundException('Product not found');
+    await this.assertShopOwnership(existing.shop, userId, role);
+
     const deleted = await this.productModel.findByIdAndDelete(id);
     if (!deleted) throw new NotFoundException('Product not found');
     

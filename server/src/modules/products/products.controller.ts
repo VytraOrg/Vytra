@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ProductsService } from './products.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -48,8 +48,8 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('Shopkeeper', 'Distributor', 'Admin')
   @ApiOperation({ summary: 'Create a new product (Shopkeepers/Distributors only)' })
-  create(@Body() createProductDto: CreateProductDto) {
-    return this.productsService.create(createProductDto);
+  create(@Req() req: any, @Body() createProductDto: CreateProductDto) {
+    return this.productsService.create(createProductDto, req.user._id, req.user.role);
   }
 
   @Put(':id')
@@ -57,8 +57,8 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('Shopkeeper', 'Distributor', 'Admin')
   @ApiOperation({ summary: 'Update a product (Shopkeepers/Distributors only)' })
-  update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
-    return this.productsService.update(id, updateProductDto);
+  update(@Req() req: any, @Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
+    return this.productsService.update(id, updateProductDto, req.user._id, req.user.role);
   }
 
   @Delete(':id')
@@ -66,7 +66,7 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('Shopkeeper', 'Distributor', 'Admin')
   @ApiOperation({ summary: 'Delete a product (Shopkeepers/Distributors/Admin only)' })
-  remove(@Param('id') id: string) {
-    return this.productsService.remove(id);
+  remove(@Req() req: any, @Param('id') id: string) {
+    return this.productsService.remove(id, req.user._id, req.user.role);
   }
 }

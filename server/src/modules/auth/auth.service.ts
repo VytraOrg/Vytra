@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Shop, ShopDocument } from '../shops/schemas/shop.schema';
 import { RegisterDto } from './dto/register.dto';
@@ -185,8 +186,8 @@ export class AuthService {
       throw new NotFoundException('No account found with this email address');
     }
 
-    // Generate random 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate cryptographically random 6-digit OTP
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     user.resetPasswordOtp = otp;

@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto, VerifyResetOtpDto, ResetPasswordDto } from './dto/password-reset.dto';
+import { RefreshTokenDto, UpdateProfileDto } from './dto/profile-refresh.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @ApiTags('Authentication')
@@ -60,7 +61,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Refresh JWT access token' })
   @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
   @ApiResponse({ status: 401, description: 'Invalid or expired refresh token' })
-  refresh(@Body() body: { refresh_token: string }) {
+  refresh(@Body() body: RefreshTokenDto) {
     return this.authService.refresh(body.refresh_token);
   }
 
@@ -72,7 +73,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Profile updated successfully' })
   updateProfile(
     @Req() req: any,
-    @Body() body: { phone?: string; imageUrl?: string; name?: string; businessName?: string },
+    @Body() body: UpdateProfileDto,
   ) {
     return this.authService.updateProfile(req.user._id, body);
   }

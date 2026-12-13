@@ -38,8 +38,9 @@ export class OrdersController {
   @UseGuards(RolesGuard)
   @Roles('Shopkeeper', 'Admin')
   @ApiOperation({ summary: 'Update order status (Shopkeepers/Admin only)' })
-  updateStatus(@Param('id') id: string, @Body() updateOrderStatusDto: UpdateOrderStatusDto) {
-    return this.ordersService.updateOrderStatus(id, updateOrderStatusDto.status);
+  updateStatus(@Param('id') id: string, @Body() updateOrderStatusDto: UpdateOrderStatusDto, @Request() req) {
+    const userId = (req.user?._id || req.user?.id || req.user?.sub)?.toString();
+    return this.ordersService.updateOrderStatus(id, updateOrderStatusDto.status, userId, req.user?.role);
   }
 
   @Put(':id/cancel')

@@ -30,8 +30,13 @@ async function bootstrap() {
       contentSecurityPolicy: false,
     }),
   );
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: true,
+    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
     credentials: true,
   });
 
@@ -55,15 +60,17 @@ async function bootstrap() {
     }),
   );
 
-  // 4. Swagger Documentation
-  const config = new DocumentBuilder()
-    .setTitle('Local Commerce API')
-    .setDescription('The Enterprise-Grade Backend API for Local Commerce App')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document);
+  // 4. Swagger Documentation (disabled in production unless explicitly enabled)
+  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+    const config = new DocumentBuilder()
+      .setTitle('Local Commerce API')
+      .setDescription('The Enterprise-Grade Backend API for Local Commerce App')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('docs', app, document);
+  }
 
   const configService = app.get(ConfigService);
 

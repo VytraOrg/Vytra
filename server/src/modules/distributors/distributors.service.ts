@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Shop, ShopDocument } from '../shops/schemas/shop.schema';
@@ -330,6 +330,19 @@ export class DistributorsService {
    * Update the status of an incoming order
    */
   async updateOrderStatus(userId: string, orderId: string, status: string) {
+    const shop = await this.getOrCreateDistributorShop(userId);
+    const existingOrder = await this.orderModel.findById(orderId).lean().exec();
+    if (!existingOrder) throw new NotFoundException('Order not found');
+
+    const productIds = (existingOrder.items || []).map((i) => i.productId);
+    const ownsOrderItem = await this.productModel.exists({
+      _id: { $in: productIds },
+      shop: shop._id,
+    });
+    if (!ownsOrderItem) {
+      throw new ForbiddenException('You can only update orders for your own distributor catalog');
+    }
+
     // Map distributor status back to order schema enum
     let dbStatus = 'Processing';
     const s = status.toLowerCase();
