@@ -16,9 +16,9 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
 
-  // Increase payload limit for profile pictures and assets
-  app.use(json({ limit: '25mb' }));
-  app.use(urlencoded({ limit: '25mb', extended: true }));
+  // Limit JSON/urlencoded payload size (multipart uploads are handled separately by Multer)
+  app.use(json({ limit: '5mb' }));
+  app.use(urlencoded({ limit: '5mb', extended: true }));
 
   // Serve Build Releases Portal & APK Downloads
   app.use('/releases', expressStatic(path.join(process.cwd(), '..', 'releases')));

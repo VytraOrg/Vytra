@@ -1,12 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getModelToken } from '@nestjs/mongoose';
 import { CartService } from './cart.service';
+import { Cart } from './schemas/cart.schema';
+import { Product } from '../products/schemas/product.schema';
 
 describe('CartService', () => {
   let service: CartService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [CartService],
+      providers: [
+        CartService,
+        { provide: getModelToken(Cart.name), useValue: {} },
+        { provide: getModelToken(Product.name), useValue: {} },
+      ],
     }).compile();
 
     service = module.get<CartService>(CartService);
