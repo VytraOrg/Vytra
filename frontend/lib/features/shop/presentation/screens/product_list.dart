@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/design_system.dart';
 import '../widgets/global_product_card.dart';
+import '../../domain/entities/shop_entity.dart';
 import '../../domain/shop_repository.dart';
 import '../../data/product_model.dart';
 import '../../../cart/presentation/screens/cart_page.dart';
@@ -10,12 +11,14 @@ class ProductList extends StatefulWidget {
   final String shopName;
   final String shopId;
   final String customerId;
+  final ShopOffer? activeOffer;
 
   const ProductList({
     super.key,
     required this.shopName,
     required this.shopId,
     required this.customerId,
+    this.activeOffer,
   });
 
   @override
@@ -68,23 +71,51 @@ class _ProductListState extends State<ProductList> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                      height: 50,
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
-                      child: const TextField(
-                        decoration: InputDecoration(hintText: "Search in shop...", prefixIcon: Icon(Icons.search, size: 20), border: InputBorder.none),
+                  if (widget.activeOffer != null) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.local_offer_rounded, color: AppColors.success, size: 18),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              "${widget.activeOffer!.title}: ${widget.activeOffer!.discountPercent.toStringAsFixed(widget.activeOffer!.discountPercent % 1 == 0 ? 0 : 1)}% OFF${widget.activeOffer!.minOrderAmount > 0 ? ' on orders ₹${widget.activeOffer!.minOrderAmount.toStringAsFixed(0)}+' : ' on all items'}",
+                              style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(AppRadius.md)),
-                    child: const Icon(Icons.tune_rounded, color: Colors.white, size: 20),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                          height: 50,
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(AppRadius.md), boxShadow: AppShadows.soft),
+                          child: const TextField(
+                            decoration: InputDecoration(hintText: "Search in shop...", prefixIcon: Icon(Icons.search, size: 20), border: InputBorder.none),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(AppRadius.md)),
+                        child: const Icon(Icons.tune_rounded, color: Colors.white, size: 20),
+                      ),
+                    ],
                   ),
                 ],
               ),

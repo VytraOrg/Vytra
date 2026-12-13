@@ -28,6 +28,7 @@ class ShopModel extends Shop {
     super.latitude,
     super.longitude,
     super.distanceKm,
+    super.activeOffer,
   });
 
   factory ShopModel.fromJson(Map<String, dynamic> json) {
@@ -68,6 +69,9 @@ class ShopModel extends Shop {
       latitude: lat,
       longitude: lng,
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      activeOffer: json['activeOffer'] is Map
+          ? ShopOffer.fromJson(Map<String, dynamic>.from(json['activeOffer']))
+          : null,
     );
   }
 
@@ -95,6 +99,7 @@ class ShopModel extends Shop {
     'pincode': pincode,
     'gstNumber': gstNumber,
     'tradeLicenseNumber': tradeLicenseNumber,
+    'activeOffer': activeOffer?.toJson(),
     'location': {
       'type': 'Point',
       'coordinates': [longitude ?? 0.0, latitude ?? 0.0]

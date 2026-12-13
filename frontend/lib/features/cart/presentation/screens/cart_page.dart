@@ -39,6 +39,17 @@ class _CartPageState extends State<CartPage> {
         automaticallyImplyLeading: !widget.isTab,
         title: const Text("My Cart"),
         centerTitle: true,
+        actions: [
+          if (cart != null && cart.items.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => _confirmDiscardCart(context),
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 18),
+              label: const Text(
+                "Discard",
+                style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+              ),
+            ),
+        ],
       ),
       body: cartController.isLoading && cart == null
           ? const Center(child: CircularProgressIndicator())
@@ -69,6 +80,40 @@ class _CartPageState extends State<CartPage> {
                   ],
                 ),
     );
+  }
+
+  Future<void> _confirmDiscardCart(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Discard Cart?"),
+        content: const Text("This will remove all items from your cart."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Discard", style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final cartController = context.read<CartController>();
+    final success = await cartController.clearCart();
+    if (!mounted) return;
+    if (success) {
+      AppNotification.showSuccess(context, "Cart discarded", isTab: widget.isTab);
+    } else {
+      AppNotification.showError(
+        context,
+        cartController.error ?? "Failed to discard cart.",
+        isTab: widget.isTab,
+      );
+    }
   }
 
   Widget _buildEmptyCart() {
@@ -184,9 +229,38 @@ class _CartPageState extends State<CartPage> {
         border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.6), width: 1.2),
         boxShadow: AppShadows.premium,
       ),
-      child: Column(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (cart.discountAmount > 0) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text("Subtotal", style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+                Text("₹${cart.subtotal.toStringAsFixed(2)}", style: const TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    cart.appliedOffers.isNotEmpty
+                        ? "Offer (${cart.appliedOffers.map((o) => o.title).join(', ')})"
+                        : "Offer Discount",
+                    style: const TextStyle(color: AppColors.success, fontSize: 14, fontWeight: FontWeight.w600),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  "-₹${cart.discountAmount.toStringAsFixed(2)}",
+                  style: const TextStyle(color: AppColors.success, fontSize: 14, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

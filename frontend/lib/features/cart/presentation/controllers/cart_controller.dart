@@ -78,4 +78,23 @@ class CartController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<bool> clearCart() async {
+    if (_isLoading) return false;
+
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      _cart = await _repository.clearCart();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 }

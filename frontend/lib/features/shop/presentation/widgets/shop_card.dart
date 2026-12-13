@@ -27,6 +27,7 @@ class ShopCard extends StatelessWidget {
             shopName: shop.name,
             shopId: shop.id,
             customerId: customerId,
+            activeOffer: shop.activeOffer,
           ),
         ),
       ),
@@ -47,6 +48,30 @@ class ShopCard extends StatelessWidget {
                   width: double.infinity,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
                 ),
+                if (shop.activeOffer != null)
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.success,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: AppShadows.soft,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.local_offer_rounded, color: Colors.white, size: 13),
+                          const SizedBox(width: 4),
+                          Text(
+                            "${shop.activeOffer!.discountPercent.toStringAsFixed(shop.activeOffer!.discountPercent % 1 == 0 ? 0 : 1)}% OFF • ${shop.activeOffer!.title}",
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: 12,
                   right: 12,

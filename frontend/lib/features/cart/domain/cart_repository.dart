@@ -35,4 +35,13 @@ class CartRepository {
       rethrow;
     }
   }
+
+  Future<CartModel> clearCart() async {
+    try {
+      final response = await _apiClient.delete('/cart');
+      return CartModel.fromJson(Map<String, dynamic>.from(response));
+    } catch (e) {
+      rethrow;
+    }
+  }
 }
