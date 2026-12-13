@@ -60,6 +60,15 @@ async function bootstrap() {
     }),
   );
 
+  // Root health endpoint for uptime monitors (HEAD / and GET /)
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/', (_req: any, res: any) => {
+    res.status(200).json({ status: 'ok', service: 'vytra-api' });
+  });
+  httpAdapter.head('/', (_req: any, res: any) => {
+    res.status(200).end();
+  });
+
   // 4. Swagger Documentation (disabled in production unless explicitly enabled; keep 200 OK for Render /docs health check)
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
     const config = new DocumentBuilder()
