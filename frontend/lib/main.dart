@@ -31,34 +31,34 @@ void main() async {
       providers: [
         Provider(create: (_) => ApiClient()),
         ProxyProvider<ApiClient, AuthRemoteDataSource>(
-          update: (_, api, __) => AuthRemoteDataSourceImpl(api),
+          update: (_, api, _) => AuthRemoteDataSourceImpl(api),
         ),
         Provider<AuthLocalDataSource>(
           create: (_) => AuthLocalDataSourceImpl(),
         ),
         ProxyProvider2<AuthRemoteDataSource, AuthLocalDataSource, IAuthRepository>(
-          update: (_, remote, local, __) => AuthRepositoryImpl(
+          update: (_, remote, local, _) => AuthRepositoryImpl(
             remoteDataSource: remote,
             localDataSource: local,
           ),
         ),
         ProxyProvider<IAuthRepository, LoginUseCase>(
-          update: (_, repo, __) => LoginUseCase(repo),
+          update: (_, repo, _) => LoginUseCase(repo),
         ),
         ProxyProvider<IAuthRepository, RegisterUseCase>(
-          update: (_, repo, __) => RegisterUseCase(repo),
+          update: (_, repo, _) => RegisterUseCase(repo),
         ),
         ProxyProvider<IAuthRepository, GetCachedUserUseCase>(
-          update: (_, repo, __) => GetCachedUserUseCase(repo),
+          update: (_, repo, _) => GetCachedUserUseCase(repo),
         ),
         ProxyProvider<ApiClient, ShopRepository>(
-          update: (_, api, __) => ShopRepository(api),
+          update: (_, api, _) => ShopRepository(api),
         ),
         ProxyProvider<ApiClient, OrderRepository>(
-          update: (_, api, __) => OrderRepository(api),
+          update: (_, api, _) => OrderRepository(api),
         ),
         ProxyProvider<ApiClient, CartRepository>(
-          update: (_, api, __) => CartRepository(api),
+          update: (_, api, _) => CartRepository(api),
         ),
         ChangeNotifierProvider(
           create: (context) => AuthController(

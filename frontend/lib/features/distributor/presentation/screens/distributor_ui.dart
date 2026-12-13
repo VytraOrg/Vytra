@@ -291,7 +291,7 @@ class DistributorHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
           ]),
           if (subtitle != null) ...[
             const SizedBox(height: 6),

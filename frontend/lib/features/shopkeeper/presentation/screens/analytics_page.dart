@@ -90,7 +90,7 @@ class AnalyticsPage extends StatelessWidget {
                 ),
               )
             else ...[
-              if (sortedSales.length > 0)
+              if (sortedSales.isNotEmpty)
                 _buildProductRank("1", sortedSales[0].key, "${sortedSales[0].value} Units", Colors.amber),
               if (sortedSales.length > 1)
                 _buildProductRank("2", sortedSales[1].key, "${sortedSales[1].value} Units", Colors.grey.shade400),

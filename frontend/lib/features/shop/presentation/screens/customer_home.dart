@@ -558,7 +558,7 @@ class _CustomerHomeState extends State<CustomerHome> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: controller.suggestions.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final suggestion = controller.suggestions[index];
           return ActionChip(

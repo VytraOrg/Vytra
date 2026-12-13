@@ -13,7 +13,7 @@ class NetworkError extends AppError {
 }
 
 class AuthError extends AppError {
-  AuthError(String message) : super(message, statusCode: 401);
+  AuthError(super.message) : super(statusCode: 401);
 }
 
 class ServerError extends AppError {
