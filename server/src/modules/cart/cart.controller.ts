@@ -13,19 +13,29 @@ export class CartController {
 
   @Get()
   @ApiOperation({ summary: 'Get current user cart' })
-  getCart(@Request() req) {
-    return this.cartService.getCart(req.user._id);
+  async getCart(@Request() req) {
+    const cart = await this.cartService.getCart(req.user._id);
+    return this.cartService.enrichCartWithOffers(cart);
   }
 
   @Post('items')
   @ApiOperation({ summary: 'Add item to cart' })
-  addItem(@Request() req, @Body() addToCartDto: AddToCartDto) {
-    return this.cartService.addItem(req.user._id, addToCartDto.productId, addToCartDto.quantity);
+  async addItem(@Request() req, @Body() addToCartDto: AddToCartDto) {
+    const cart = await this.cartService.addItem(req.user._id, addToCartDto.productId, addToCartDto.quantity);
+    return this.cartService.enrichCartWithOffers(cart);
   }
 
   @Delete('items/:productId')
   @ApiOperation({ summary: 'Remove item from cart' })
-  removeItem(@Request() req, @Param('productId') productId: string) {
-    return this.cartService.removeItem(req.user._id, productId);
+  async removeItem(@Request() req, @Param('productId') productId: string) {
+    const cart = await this.cartService.removeItem(req.user._id, productId);
+    return this.cartService.enrichCartWithOffers(cart);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Discard all items in the current user cart' })
+  async clearCart(@Request() req) {
+    const cart = await this.cartService.clearCart(req.user._id);
+    return this.cartService.enrichCartWithOffers(cart);
   }
 }

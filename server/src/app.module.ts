@@ -13,6 +13,7 @@ import { CartModule } from './modules/cart/cart.module';
 import { MailModule } from './modules/mail/mail.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { DistributorsModule } from './modules/distributors/distributors.module';
+import { OffersModule } from './modules/offers/offers.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { DistributorsModule } from './modules/distributors/distributors.module';
     MailModule,
     RecommendationsModule,
     DistributorsModule,
+    OffersModule,
   ],
   providers: [
     {

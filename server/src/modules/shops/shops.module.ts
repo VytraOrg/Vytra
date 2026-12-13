@@ -5,6 +5,7 @@ import { ShopsService } from './shops.service';
 import { Shop, ShopSchema } from './schemas/shop.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { CloudinaryService } from './cloudinary.service';
+import { OffersModule } from '../offers/offers.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { CloudinaryService } from './cloudinary.service';
       { name: Shop.name, schema: ShopSchema },
       { name: User.name, schema: UserSchema },
     ]),
+    OffersModule,
   ],
   controllers: [ShopsController],
   providers: [ShopsService, CloudinaryService],

@@ -1,16 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Shop, ShopDocument } from './schemas/shop.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { CreateShopDto } from './dto/create-shop.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
+import { OffersService } from '../offers/offers.service';
 
 @Injectable()
 export class ShopsService {
   constructor(
     @InjectModel(Shop.name) private shopModel: Model<ShopDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @Optional() private readonly offersService?: OffersService,
   ) {}
 
   async findAll() {
@@ -96,10 +98,36 @@ export class ShopsService {
         },
         { $limit: 50 },
       ];
-      return this.shopModel.aggregate(pipeline).exec();
+      const shops = await this.shopModel.aggregate(pipeline).exec();
+      return this.attachActiveOffers(shops);
     }
 
-    return this.shopModel.find(filter).sort({ createdAt: -1 }).exec();
+    const shops = await this.shopModel.find(filter).sort({ createdAt: -1 }).lean().exec();
+    return this.attachActiveOffers(shops);
+  }
+
+  private async attachActiveOffers(shops: any[]) {
+    if (!this.offersService || shops.length === 0) return shops;
+    const shopIds = shops
+      .map((s) => s._id)
+      .filter(Boolean)
+      .map((id) => (id instanceof Types.ObjectId ? id : new Types.ObjectId(id.toString())));
+    const offerMap = await this.offersService.getActiveOffersByShopIds(shopIds);
+
+    return shops.map((shop) => {
+      const offer = offerMap.get(shop._id.toString());
+      return {
+        ...shop,
+        activeOffer: offer
+          ? {
+              _id: offer._id,
+              title: offer.title,
+              discountPercent: offer.discountPercent,
+              minOrderAmount: offer.minOrderAmount,
+            }
+          : null,
+      };
+    });
   }
 
   async findOne(id: string) {

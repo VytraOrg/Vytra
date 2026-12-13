@@ -53,12 +53,15 @@ export class OrdersService {
         }
       }
 
-      const totalAmount = cart.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const pricing = await this.cartService.calculateOfferDiscount(cart.items, session);
 
       const order = new this.orderModel({
         userId: new Types.ObjectId(userId),
         items: cart.items,
-        totalAmount,
+        subtotal: pricing.subtotal,
+        discountAmount: pricing.discountAmount,
+        appliedOffers: pricing.appliedOffers,
+        totalAmount: pricing.totalAmount,
         deliveryAddress,
         status: 'Placed',
       });

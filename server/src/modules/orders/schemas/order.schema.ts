@@ -29,6 +29,15 @@ export class Order {
   @Prop({ required: true })
   totalAmount: number;
 
+  @Prop({ default: 0 })
+  subtotal?: number;
+
+  @Prop({ default: 0 })
+  discountAmount?: number;
+
+  @Prop({ type: [Object], default: [] })
+  appliedOffers?: any[];
+
   @Prop({ required: true, enum: ['Placed', 'Pending', 'Processing', 'Accepted', 'Dispatched', 'Delivered', 'Cancelled'], default: 'Placed' })
   status: string;
 
