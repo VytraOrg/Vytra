@@ -12,7 +12,8 @@
   <link rel="apple-touch-icon" href="/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
   <style>
     :root {
       --primary: #38240D;
@@ -21,7 +22,7 @@
       --bg: #FAF7F2;
       --card-bg: #FFFFFF;
       --text: #1E1A17;
-      --text-muted: #7E7469;
+      --text-muted: #5C5349;
       --border: #EDE4D8;
       --success: #2E7D32;
       --error: #C62828;
@@ -231,6 +232,7 @@
       </button>
     </nav>
 
+    <main>
     <!-- Tab 1: Releases -->
     <div id="tab-releases" class="tab-panel">
       <div class="hero-card" id="latestHeroCard">
@@ -1408,6 +1410,7 @@
         Load More Commits
       </button>
     </div>
+    </main>
 
     <footer>
       <p>&copy; 2026 Vytra Inc. &bull; Engineered for High-Speed Local Commerce &bull; download.vytra.co.in</p>
