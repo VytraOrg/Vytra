@@ -138,8 +138,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {
-                              Navigator.push(
+                            onPressed: () async {
+                              final resetSuccess = await Navigator.push<bool>(
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) => ForgotPasswordScreen(
@@ -147,6 +147,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               );
+                              if (resetSuccess == true && mounted) {
+                                _emailController.clear();
+                                _passwordController.clear();
+                                FocusScope.of(context).unfocus();
+                              }
                             },
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.only(top: 4, bottom: 4),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/design_system.dart';
@@ -18,6 +19,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
+  final FocusNode _otpFocusNode = FocusNode();
   final TextEditingController _newPasswordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
@@ -30,15 +32,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   void initState() {
     super.initState();
+    _otpFocusNode.addListener(_onOtpFocusChanged);
     if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
       _emailController.text = widget.initialEmail!;
     }
   }
 
+  void _onOtpFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _otpFocusNode.removeListener(_onOtpFocusChanged);
     _emailController.dispose();
     _otpController.dispose();
+    _otpFocusNode.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     _resendTimer?.cancel();
@@ -173,7 +182,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx); // Close dialog
-                Navigator.pop(context); // Return to Login
+                Navigator.pop(context, true); // Return to Login with reset=true
               },
               child: const Text('Back to Login'),
             ),
@@ -433,26 +442,68 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          controller: _otpController,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 8,
-            color: AppColors.primary,
-          ),
-          decoration: InputDecoration(
-            counterText: "",
-            hintText: "••••••",
-            hintStyle: TextStyle(
-              fontSize: 26,
-              letterSpacing: 8,
-              color: Colors.grey.shade400,
-            ),
-            prefixIcon: const Icon(Icons.password_rounded, color: AppColors.primary),
+        GestureDetector(
+          onTap: () => _otpFocusNode.requestFocus(),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Hidden TextField handles native keyboard, paste, and SMS/email OTP autofill
+              SizedBox(
+                height: 56,
+                child: Opacity(
+                  opacity: 0.0,
+                  child: TextField(
+                    controller: _otpController,
+                    focusNode: _otpFocusNode,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(6, (index) {
+                  final code = _otpController.text;
+                  final hasChar = index < code.length;
+                  final isActive = _otpFocusNode.hasFocus &&
+                      (index == code.length || (code.length == 6 && index == 5));
+                  return Expanded(
+                    child: Container(
+                      height: 52,
+                      margin: EdgeInsets.symmetric(horizontal: index == 0 || index == 5 ? 2 : 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isActive
+                              ? AppColors.primary
+                              : (hasChar
+                                  ? AppColors.primary.withValues(alpha: 0.5)
+                                  : AppColors.textMuted.withValues(alpha: 0.25)),
+                          width: isActive ? 2 : 1.2,
+                        ),
+                      ),
+                      child: Text(
+                        hasChar ? code[index] : '',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
