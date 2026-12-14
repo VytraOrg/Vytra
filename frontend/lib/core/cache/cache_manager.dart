@@ -103,9 +103,12 @@ class CacheManager {
   // --- Clear Cache ---
 
   static Future<void> clearAll() async {
-    await Hive.box(_apiBox).clear();
-    await Hive.box(_userBox).clear();
-    await Hive.box(_settingsBox).clear();
-    await Hive.box(_recentSearchesBox).clear();
+    for (final boxName in [_apiBox, _userBox, _settingsBox, _recentSearchesBox]) {
+      if (Hive.isBoxOpen(boxName)) {
+        final box = Hive.box(boxName);
+        await box.clear();
+        await box.flush();
+      }
+    }
   }
 }

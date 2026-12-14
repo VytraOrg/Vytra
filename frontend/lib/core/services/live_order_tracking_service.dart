@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../network/api_client.dart';
 import '../../features/orders/domain/order_model.dart';
 
 /// Service managing active order live tracking both in-app (Dynamic Island)
@@ -28,7 +29,7 @@ class LiveOrderTrackingService extends ChangeNotifier {
   String get currentStatus => _currentStatus;
 
   Timer? _countdownTimer;
-  Timer? _stageTimer;
+  Timer? _syncTimer;
   static const int _notificationId = 9901;
 
   double get progressPercentage {
@@ -36,6 +37,7 @@ class LiveOrderTrackingService extends ChangeNotifier {
       case 'placed':
         return 0.25;
       case 'processing':
+      case 'accepted':
       case 'preparing':
         return 0.55;
       case 'dispatched':
@@ -87,25 +89,50 @@ class LiveOrderTrackingService extends ChangeNotifier {
       }
     });
 
-    // Auto-advance stages simulation if not updated by backend
-    _startStageProgression();
+    // Poll backend for real shopkeeper status updates instead of simulating stages
+    _startBackendStatusSync();
     _updateSystemOngoingNotification();
   }
 
-  void _startStageProgression() {
-    _stageTimer?.cancel();
-    // Advance Placed -> Processing after 45 seconds
-    _stageTimer = Timer(const Duration(seconds: 45), () {
-      if (_activeOrder != null && _currentStatus == 'Placed') {
-        updateStatus('Processing', etaMinutes: 18);
-        // Advance Processing -> Dispatched after another 60 seconds
-        _stageTimer = Timer(const Duration(seconds: 60), () {
-          if (_activeOrder != null && _currentStatus == 'Processing') {
-            updateStatus('Dispatched', etaMinutes: 12);
-          }
-        });
-      }
+  void _startBackendStatusSync() {
+    _syncTimer?.cancel();
+    _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      syncWithBackend();
     });
+  }
+
+  /// Fetches the tracked order's latest status from `/orders/my` so progress
+  /// only advances when the shopkeeper actually updates the order.
+  Future<void> syncWithBackend() async {
+    final tracked = _activeOrder;
+    if (tracked == null) return;
+    try {
+      final response = await ApiClient().get('/orders/my');
+      if (response is! List) return;
+      for (final raw in response) {
+        if (raw is! Map) continue;
+        final order = OrderModel.fromJson(Map<String, dynamic>.from(raw));
+        if (order.id != tracked.id) continue;
+
+        final lower = order.status.toLowerCase();
+        if (lower == 'delivered') {
+          await stopTracking(isDelivered: true);
+        } else if (lower == 'cancelled') {
+          await stopTracking(isDelivered: false);
+        } else if (lower != _currentStatus.toLowerCase()) {
+          _activeOrder = order;
+          final eta = (lower == 'dispatched' || lower == 'shipped')
+              ? 12
+              : (lower == 'processing' || lower == 'accepted')
+                  ? 18
+                  : _remainingMinutes;
+          updateStatus(order.status, etaMinutes: eta);
+        }
+        break;
+      }
+    } catch (e) {
+      debugPrint('⚠️ Order tracking sync failed: $e');
+    }
   }
 
   /// Updates the order status and syncs both In-App Dynamic Island and HyperOS Notification.
@@ -188,8 +215,8 @@ class LiveOrderTrackingService extends ChangeNotifier {
   Future<void> stopTracking({bool isDelivered = false}) async {
     _countdownTimer?.cancel();
     _countdownTimer = null;
-    _stageTimer?.cancel();
-    _stageTimer = null;
+    _syncTimer?.cancel();
+    _syncTimer = null;
 
     if (isDelivered) {
       _currentStatus = 'Delivered';
@@ -222,11 +249,17 @@ class LiveOrderTrackingService extends ChangeNotifier {
       // Allow 4 seconds for celebratory in-app display before collapsing
       await Future.delayed(const Duration(seconds: 4));
     } else {
+      _activeOrder = null;
+      _currentStatus = 'Placed';
+      notifyListeners();
+
       if (!kIsWeb && _isNotificationInitialized) {
         try {
           await _notificationsPlugin.cancel(id: _notificationId);
+          await _notificationsPlugin.cancel(id: _notificationId + 1);
         } catch (_) {}
       }
+      return;
     }
 
     _activeOrder = null;

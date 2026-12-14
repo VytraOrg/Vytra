@@ -70,4 +70,12 @@ class OrderController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void reset() {
+    _orders = [];
+    _lastCreatedOrder = null;
+    _isLoading = false;
+    _error = null;
+    notifyListeners();
+  }
 }

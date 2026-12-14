@@ -97,4 +97,12 @@ class CartController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void reset() {
+    _cart = null;
+    _isLoading = false;
+    _error = null;
+    _pendingProductIds.clear();
+    notifyListeners();
+  }
 }

@@ -69,16 +69,32 @@ void main() async {
           ),
         ),
         ChangeNotifierProvider(
-          create: (context) => ShopController(context.read<ShopRepository>()),
+          create: (context) {
+            final controller = ShopController(context.read<ShopRepository>());
+            context.read<AuthController>().registerOnLogout(controller.reset);
+            return controller;
+          },
         ),
         ChangeNotifierProvider(
-          create: (context) => OrderController(context.read<OrderRepository>()),
+          create: (context) {
+            final controller = OrderController(context.read<OrderRepository>());
+            context.read<AuthController>().registerOnLogout(controller.reset);
+            return controller;
+          },
         ),
         ChangeNotifierProvider(
-          create: (context) => AccountController(context.read<OrderRepository>()),
+          create: (context) {
+            final controller = AccountController(context.read<OrderRepository>());
+            context.read<AuthController>().registerOnLogout(controller.reset);
+            return controller;
+          },
         ),
         ChangeNotifierProvider(
-          create: (context) => CartController(context.read<CartRepository>()),
+          create: (context) {
+            final controller = CartController(context.read<CartRepository>());
+            context.read<AuthController>().registerOnLogout(controller.reset);
+            return controller;
+          },
         ),
         ChangeNotifierProvider(
           create: (_) => LiveOrderTrackingService.instance,

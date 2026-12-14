@@ -137,5 +137,18 @@ class ShopController extends ChangeNotifier {
     _suggestedCategories = [];
     notifyListeners();
   }
+
+  void reset() {
+    _shops = [];
+    _searchResults = [];
+    _suggestions = [];
+    _suggestedCategories = [];
+    _isAutoCorrected = false;
+    _correctedQuery = '';
+    _didYouMean = null;
+    _isLoading = false;
+    _error = null;
+    notifyListeners();
+  }
 }
 

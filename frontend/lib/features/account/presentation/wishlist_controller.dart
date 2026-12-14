@@ -66,6 +66,18 @@ class WishlistController extends ChangeNotifier {
     _saveToStorage();
   }
 
+  Future<void> clear() async {
+    _items.clear();
+    notifyListeners();
+    try {
+      if (Hive.isBoxOpen(_boxName)) {
+        await Hive.box(_boxName).delete(_storageKey);
+      }
+    } catch (e) {
+      debugPrint('[WishlistController] Error clearing wishlist: $e');
+    }
+  }
+
   /// Refreshes saved products with latest price/stock/availability from live catalog.
   void syncWithCatalog(List<ProductModel> liveProducts) {
     if (_items.isEmpty || liveProducts.isEmpty) return;

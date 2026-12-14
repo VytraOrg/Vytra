@@ -30,4 +30,11 @@ class AccountController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void reset() {
+    _totalOrders = 0;
+    _totalSpent = 0;
+    _isLoading = false;
+    notifyListeners();
+  }
 }

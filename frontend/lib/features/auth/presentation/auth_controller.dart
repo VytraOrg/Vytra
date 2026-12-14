@@ -5,6 +5,8 @@ import '../domain/usecases/login_usecase.dart';
 import '../domain/usecases/register_usecase.dart';
 import '../domain/usecases/get_cached_user_usecase.dart';
 import '../../../core/cache/cache_manager.dart';
+import '../../../core/services/live_order_tracking_service.dart';
+import '../../account/presentation/wishlist_controller.dart';
 import '../data/user_model.dart';
 
 class AuthController with ChangeNotifier {
@@ -28,10 +30,26 @@ class AuthController with ChangeNotifier {
   UserEntity? _currentUser;
   bool _isLoading = false;
   String? _error;
+  final List<VoidCallback> _onLogoutCallbacks = [];
 
   UserEntity? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
   String? get error => _error;
+
+  void registerOnLogout(VoidCallback callback) {
+    if (!_onLogoutCallbacks.contains(callback)) {
+      _onLogoutCallbacks.add(callback);
+    }
+  }
+
+  Future<void> _clearDeviceSession() async {
+    await LiveOrderTrackingService.instance.stopTracking();
+    await WishlistController.instance.clear();
+    for (final cb in _onLogoutCallbacks) {
+      cb();
+    }
+    await CacheManager.clearAll();
+  }
 
   void initSession() {
     _currentUser = _getCachedUserUseCase();
@@ -42,6 +60,7 @@ class AuthController with ChangeNotifier {
     _setLoading(true);
     _error = null;
     try {
+      await _clearDeviceSession();
       _currentUser = await _loginUseCase(email, password, role);
       notifyListeners();
       return true;
@@ -57,6 +76,7 @@ class AuthController with ChangeNotifier {
     _setLoading(true);
     _error = null;
     try {
+      await _clearDeviceSession();
       _currentUser = await _registerUseCase(userData);
       notifyListeners();
       return true;
@@ -124,7 +144,7 @@ class AuthController with ChangeNotifier {
 
   Future<void> logout() async {
     _currentUser = null;
-    await CacheManager.clearAll(); // Security: Clear all cached data on logout
+    await _clearDeviceSession();
     notifyListeners();
   }
 
