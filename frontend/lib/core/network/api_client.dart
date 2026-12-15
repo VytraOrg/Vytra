@@ -226,7 +226,7 @@ class ApiClient {
       case 401:
         throw AuthError(message);
       case 403:
-        throw AuthError("Forbidden: Insufficient permissions");
+        throw AuthError(message.isNotEmpty ? message : "Forbidden: Insufficient permissions");
       case 404:
         throw AppError(message.isNotEmpty && message != "Not Found" ? message : "Resource not found");
       case 500:

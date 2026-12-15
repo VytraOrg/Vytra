@@ -6,6 +6,7 @@ import { User, UserDocument } from '../users/schemas/user.schema';
 import { CreateShopDto } from './dto/create-shop.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { OffersService } from '../offers/offers.service';
+import { toObjectIdVariants } from '../../common/utils/object-id.util';
 
 @Injectable()
 export class ShopsService {
@@ -141,12 +142,14 @@ export class ShopsService {
     return shop.save();
   }
 
-  async findByOwner(ownerId: string) {
-    return this.shopModel.findOne({ owner: ownerId }).exec();
+  async findByOwner(ownerId: string | Types.ObjectId) {
+    const ownerVariants = toObjectIdVariants(ownerId);
+    if (ownerVariants.length === 0) return null;
+    return this.shopModel.findOne({ owner: { $in: ownerVariants } }).exec();
   }
 
   async verifyShop(ownerId: string, gstCertificateUrl: string, tradeLicenseUrl: string) {
-    const shop = await this.shopModel.findOne({ owner: ownerId }).exec();
+    const shop = await this.findByOwner(ownerId);
     if (!shop) throw new NotFoundException('Shop not found');
     shop.gstCertificateUrl = gstCertificateUrl;
     shop.tradeLicenseUrl = tradeLicenseUrl;
@@ -159,10 +162,10 @@ export class ShopsService {
     dto: SubmitVerificationDto,
     urls: { gstCertificateUrl: string; tradeLicenseUrl: string; shopImageUrl: string },
   ) {
-    let shop = await this.shopModel.findOne({ owner: ownerId }).exec();
+    let shop = await this.findByOwner(ownerId);
     if (!shop) {
       shop = new this.shopModel({
-        owner: ownerId,
+        owner: toObjectIdVariants(ownerId).pop() ?? ownerId,
         shopType: 'Retailer', // default
       });
     }
@@ -235,7 +238,7 @@ export class ShopsService {
   }
 
   async updateStatus(ownerId: string, status: string) {
-    const shop = await this.shopModel.findOne({ owner: ownerId }).exec();
+    const shop = await this.findByOwner(ownerId);
     if (!shop) throw new NotFoundException('Shop not found');
     shop.status = status;
     return shop.save();

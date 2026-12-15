@@ -7,6 +7,7 @@ import { ShopsService } from '../shops/shops.service';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { MailService } from '../mail/mail.service';
+import { toObjectIdVariants } from '../../common/utils/object-id.util';
 
 @Injectable()
 export class OrdersService {
@@ -100,11 +101,15 @@ export class OrdersService {
       if (!shop) {
         throw new ForbiddenException('Shop not found for this owner');
       }
-      const productIds = (existingOrder.items || []).map((i) => i.productId);
-      const ownsOrderItem = await this.productModel.exists({
-        _id: { $in: productIds },
-        shop: shop._id,
-      });
+      const productIds = (existingOrder.items || []).flatMap((i) =>
+        toObjectIdVariants(i.productId),
+      );
+      const ownsOrderItem =
+        productIds.length > 0 &&
+        (await this.productModel.exists({
+          _id: { $in: productIds },
+          shop: { $in: toObjectIdVariants(shop._id) },
+        }));
       if (!ownsOrderItem) {
         throw new ForbiddenException('You can only update orders for your own shop');
       }
@@ -225,8 +230,10 @@ export class OrdersService {
     const shop = await this.shopsService.findByOwner(ownerId);
     if (!shop) throw new NotFoundException('Shop not found');
 
-    const products = await this.productModel.find({ shop: shop._id }).select('_id');
-    const productIds = products.map(p => p._id);
+    const products = await this.productModel
+      .find({ shop: { $in: toObjectIdVariants(shop._id) } })
+      .select('_id');
+    const productIds = products.flatMap((p) => toObjectIdVariants(p._id));
 
     return this.orderModel.find({
       'items.productId': { $in: productIds }
